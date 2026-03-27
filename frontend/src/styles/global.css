@@ -1,0 +1,151 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    background-color: #F8F9FA;
+    color: #1A1A2E;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  input,
+  select,
+  button,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-white px-6 py-3 rounded-pill font-semibold text-sm transition-all duration-200 hover:bg-primary-dark hover:shadow-card-hover active:scale-95 inline-block;
+  }
+
+  .btn-outline {
+    @apply border border-primary text-primary px-6 py-3 rounded-pill font-semibold text-sm transition-all duration-200 hover:bg-primary hover:text-white inline-block;
+  }
+
+  .card {
+    @apply bg-white rounded-card shadow-card;
+  }
+
+  .section-title {
+    @apply text-2xl font-bold text-dark;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 rounded-xl border border-mid-grey bg-white text-dark placeholder-text-muted text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all duration-200;
+  }
+
+  .chip {
+    @apply px-4 py-2 rounded-pill text-sm font-medium border border-mid-grey cursor-pointer transition-all duration-150 select-none;
+  }
+
+  .chip-active {
+    @apply bg-primary text-white border-primary;
+  }
+
+  .chip-inactive {
+    @apply bg-white text-dark hover:border-primary hover:text-primary;
+  }
+}
+
+/* Hide scrollbar but allow scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Date input calendar icon color */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+/* Seat grid */
+.seat-available {
+  background: #22c55e;
+  color: white;
+}
+
+.seat-booked {
+  background: #9ca3af;
+  color: white;
+  cursor: not-allowed;
+}
+
+.seat-selected {
+  background: #E63946;
+  color: white;
+}
+
+/* QR placeholder grid */
+.qr-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+}
+
+.qr-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 1px;
+}
+
+/* Ticket tear effect */
+.ticket-tear {
+  position: relative;
+}
+
+.ticket-tear::before,
+.ticket-tear::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  background: #F8F9FA;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+}
+
+.ticket-tear::before {
+  left: -10px;
+}
+
+.ticket-tear::after {
+  right: -10px;
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
