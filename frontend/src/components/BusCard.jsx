@@ -48,7 +48,7 @@ function addMinutes(timeString, minutesToAdd) {
   }
 }
 
-export default function BusCard({ bus, animationDelay, returnDate }) {
+export default function BusCard({ bus, animationDelay, departureDate, returnDate, isReturnLeg }) {
   const originalFare = (bus.fare * 1.2).toFixed(0);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   const [isPointsOpen, setIsPointsOpen] = useState(false);
@@ -102,7 +102,7 @@ export default function BusCard({ bus, animationDelay, returnDate }) {
         {/* Route with departure → arrival time */}
         <div className="flex-1 flex items-center justify-between xl:px-8 relative">
           <div className="text-center">
-            <div className="text-xl font-extrabold text-dark">{bus.departureTime}</div>
+            <div className="text-xl font-extrabold text-dark">{bus.departureTime || '--:--'}</div>
             <div className="text-xs text-text-muted font-medium mt-1">{bus.from}</div>
           </div>
 
@@ -111,12 +111,12 @@ export default function BusCard({ bus, animationDelay, returnDate }) {
               {formatDuration(bus.duration)}
             </span>
             <div className="w-full h-[2px] bg-mid-grey absolute top-1/2 -translate-y-1/2" />
-            <div className={`w-2 h-2 rounded-full border-2 absolute left-2 top-1/2 -translate-y-1/2 z-10 ${bus.departureTime.includes('AM') ? 'border-amber-400 bg-amber-50' : 'border-indigo-400 bg-indigo-50'}`} />
+            <div className={`w-2 h-2 rounded-full border-2 absolute left-2 top-1/2 -translate-y-1/2 z-10 ${bus.departureTime?.includes('AM') ? 'border-amber-400 bg-amber-50' : 'border-indigo-400 bg-indigo-50'}`} />
             <div className="w-2 h-2 rounded-full bg-dark absolute right-2 top-1/2 -translate-y-1/2 z-10" />
           </div>
 
           <div className="text-center">
-            <div className="text-xl font-extrabold text-dark">{bus.arrivalTime}</div>
+            <div className="text-xl font-extrabold text-dark">{bus.arrivalTime || '--:--'}</div>
             <div className="text-xs text-text-muted font-medium mt-1">{bus.to}</div>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function BusCard({ bus, animationDelay, returnDate }) {
             <div className="text-[26px] font-extrabold text-dark leading-none tracking-tight">₹ {bus.fare}</div>
             <p className="text-[10px] text-text-muted mt-1.5 uppercase font-bold tracking-wider">{bus.availableSeats} Seats Left</p>
           </div>
-          <Link to={`/buses/${bus._id}${returnDate ? `?returnDate=${returnDate}` : ''}`} className="btn-primary py-2.5 px-6 shrink-0 sm:mt-4 shadow-md shadow-primary/20 w-full text-center">
+          <Link to={`/buses/${bus._id}?departureDate=${departureDate}${returnDate ? `&returnDate=${returnDate}` : ''}${isReturnLeg ? '&isReturnLeg=true' : ''}`} className="btn-primary py-2.5 px-6 shrink-0 sm:mt-4 shadow-md shadow-primary/20 w-full text-center">
             View Seats
           </Link>
         </div>

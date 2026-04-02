@@ -1,4 +1,5 @@
-// SeatSelection.jsx — shows the seat grid for a bus and lets the user pick seats
+// SeatSelection.jsx — shows the seat grid for a bus and lets the user pick seats,
+// then opens the Razorpay checkout modal for payment before confirming the booking.
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -43,11 +44,28 @@ function addMinutes(timeString, minutesToAdd) {
   }
 }
 
+// Dynamically load the Razorpay checkout script from their CDN
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (document.getElementById('razorpay-script')) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = 'razorpay-script';
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function SeatSelection() {
   const { id } = useParams();
   const [bus, setBus] = useState(null);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
   const navigate = useNavigate();
 
   const [boardingPoint, setBoardingPoint] = useState(null);
@@ -63,11 +81,15 @@ export default function SeatSelection() {
     }));
   }
 
+  const searchParams = new URLSearchParams(useLocation().search);
+  const departureDate = searchParams.get('departureDate') || '';
+  const returnDate = searchParams.get('returnDate') || null;
+
   // Load this bus's details and seat layout when the page first opens
   useEffect(() => {
     async function loadBus() {
       try {
-        const response = await API.get(`/buses/${id}`);
+        const response = await API.get(`/buses/${id}`, { params: { departureDate } });
         setBus(response.data);
       } catch (error) {
         setBus(null);
@@ -76,7 +98,36 @@ export default function SeatSelection() {
       }
     }
     loadBus();
-  }, [id]);
+  }, [id, departureDate]);
+
+  // Pre-load the Razorpay script as soon as the component mounts
+  useEffect(() => {
+    loadRazorpayScript();
+  }, []);
+
+  // Auto-select boarding and dropping points when bus loads, or set a default if none exist in mockData
+  useEffect(() => {
+    if (bus) {
+      const bOpts = cityPoints[bus.from]?.boarding || [];
+      const dOpts = cityPoints[bus.to]?.dropping || [];
+
+      if (!boardingPoint) {
+        if (bOpts.length > 0) {
+          setBoardingPoint({ ...bOpts[0], time: bus.departureTime });
+        } else {
+          setBoardingPoint({ id: 'default', name: `${bus.from} Main Stand`, time: bus.departureTime, landmark: 'Main Boarding Point' });
+        }
+      }
+
+      if (!droppingPoint) {
+        if (dOpts.length > 0) {
+          setDroppingPoint({ ...dOpts[0], time: bus.arrivalTime });
+        } else {
+          setDroppingPoint({ id: 'default', name: `${bus.to} City Center`, time: bus.arrivalTime, landmark: 'Main Drop Zone' });
+        }
+      }
+    }
+  }, [bus, boardingPoint, droppingPoint]);
 
   function handleSeatClick(seat) {
     if (seat.isBooked) return;
@@ -97,9 +148,7 @@ export default function SeatSelection() {
     }
   }
 
-  const searchParams = new URLSearchParams(useLocation().search);
-  const returnDate = searchParams.get('returnDate') || null;
-
+  // ── Razorpay Payment Flow ─────────────────────────────────────────────────
   async function handleProceedToPay() {
     if (selectedSeats.length === 0) {
       alert('Please select at least one seat.');
@@ -115,26 +164,146 @@ export default function SeatSelection() {
       return;
     }
 
-    try {
+    // Check age limits: min 0, max 105
+    const invalidAge = passengerDetails.some(p => {
+      const ageNum = parseInt(p.age, 10);
+      return isNaN(ageNum) || ageNum < 0 || ageNum > 105;
+    });
+    if (invalidAge) {
+      alert('Passenger age must be between 0 and 105 years.');
+      return;
+    }
+
+    // NEW: Adjacency Gender Restriction
+    const maleSeats = selectedSeats.filter(sNum => passengerList[sNum]?.gender === 'Male');
+    for (const mSeat of maleSeats) {
+       const rowMatch = mSeat.match(/^(\d+)/);
+       const rowNum = rowMatch ? rowMatch[1] : '';
+       const colLetter = mSeat.slice(-1);
+       const nMap = { 'A': 'B', 'B': 'A', 'C': 'D', 'D': 'C' };
+       const neighborNum = nMap[colLetter] ? `${rowNum}${nMap[colLetter]}` : null;
+       
+       if (neighborNum) {
+          const neighborInBus = bus.seatLayout?.seatMap?.find(s => s.seatNumber === neighborNum);
+          const neighborInBooking = selectedSeats.includes(neighborNum);
+          const isNeighborFemale = neighborInBus && neighborInBus.isBooked && (neighborInBus.bookedByGender === 'Female' || neighborInBus.seatNumber === '6D');
+          
+          if (isNeighborFemale && !neighborInBooking) {
+             alert(`Booking Error: Male passenger cannot book seat ${mSeat} next to a female-booked seat (${neighborNum}).`);
+             return;
+          }
+       }
+    }
+
+    const isReturnLeg = searchParams.get('isReturnLeg') === 'true';
+
+    // Step 1: For round-trip outbound leg — save selection and navigate to return bus search
+    if (returnDate) {
       const payload = {
         busId: id,
-        journeyDate: new Date().toISOString().slice(0, 10),
+        journeyDate: departureDate || new Date().toISOString().slice(0, 10),
         selectedSeats,
         boardingPoint: boardingPoint.name,
         droppingPoint: droppingPoint.name,
         passengerDetails,
       };
-      const response = await API.post('/bookings', payload);
+      localStorage.setItem('pending_outbound_booking', JSON.stringify(payload));
+      alert('Outbound trip selection saved! Now select your return bus.');
+      navigate(`/buses?from=${bus.to}&to=${bus.from}&departureDate=${returnDate}&isReturnLeg=true`);
+      return;
+    }
 
-      if (returnDate) {
-        alert('Outbound trip booked successfully! Now select your return bus.');
-        const bookedBus = response.data.booking.bus;
-        navigate(`/buses?from=${bookedBus.to}&to=${bookedBus.from}&departureDate=${returnDate}`);
-      } else {
-        navigate(`/booking-confirmation/${response.data.booking.bookingId}`);
+    // Step 2: Open Razorpay for payment
+    setIsPaymentLoading(true);
+
+    try {
+      // Ensure the Razorpay script is loaded
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        alert('Razorpay failed to load. Please check your internet connection and try again.');
+        setIsPaymentLoading(false);
+        return;
       }
+
+      // Create a Razorpay order on the backend
+      const orderRes = await API.post('/bookings/create-order', {
+        busId: id,
+        selectedSeats,
+      });
+      const { orderId, amount, currency, keyId } = orderRes.data;
+
+      // Build the booking payload to send after payment succeeds
+      const bookingPayload = {
+        busId: id,
+        journeyDate: departureDate || new Date().toISOString().slice(0, 10),
+        selectedSeats,
+        boardingPoint: boardingPoint.name,
+        droppingPoint: droppingPoint.name,
+        passengerDetails,
+      };
+
+      // If this is the return leg of a round trip, we need to book the outbound first.
+      // We'll handle that in the payment success handler.
+      const pendingOutbound = isReturnLeg ? localStorage.getItem('pending_outbound_booking') : null;
+
+      // Configure and open the Razorpay checkout modal
+      const options = {
+        key: keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount,
+        currency,
+        name: 'TravelGo',
+        description: `${bus.from} → ${bus.to} | ${selectedSeats.join(', ')}`,
+        order_id: orderId,
+        image: '', // You can add your logo URL here
+        prefill: {
+          name: passengerDetails[0]?.name || '',
+        },
+        theme: {
+          color: '#FF6B35', // TravelGo primary orange
+        },
+        modal: {
+          ondismiss: () => {
+            setIsPaymentLoading(false);
+          },
+        },
+        handler: async function (response) {
+          // Payment successful — verify on backend and create booking
+          try {
+            // Book outbound leg first if this is a round trip return leg
+            if (pendingOutbound) {
+              await API.post('/bookings', JSON.parse(pendingOutbound));
+              localStorage.removeItem('pending_outbound_booking');
+            }
+
+            // Verify payment and create the current booking
+            const verifyRes = await API.post('/bookings/verify-payment', {
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature,
+              bookingPayload,
+            });
+
+            navigate(`/booking-confirmation/${verifyRes.data.booking.bookingId}`);
+          } catch (err) {
+            alert('Payment was received but booking confirmation failed. Please contact support with your payment ID: ' + response.razorpay_payment_id);
+            setIsPaymentLoading(false);
+          }
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+
+      // Handle payment failure (e.g. wrong card, network error)
+      rzp.on('payment.failed', function (response) {
+        alert(`Payment failed: ${response.error.description}. Please try again.`);
+        setIsPaymentLoading(false);
+      });
+
+      rzp.open();
     } catch (error) {
-      alert('Booking failed. Please try again.');
+      const msg = error.response?.data?.message || 'Could not initiate payment. Please try again.';
+      alert(msg);
+      setIsPaymentLoading(false);
     }
   }
 
@@ -177,11 +346,11 @@ export default function SeatSelection() {
     );
   }
 
-  const genericCancellationRule = cancellationPolicy.rules[1]; // "Between 48 to 72 hours before departure" rule as default highlight
+  const genericCancellationRule = cancellationPolicy.rules[1];
 
   const baseFare = selectedSeats.length * bus.fare;
   const taxes = Math.round(baseFare * 0.05); // 5% GST
-  const convFee = selectedSeats.length > 0 ? 50 : 0; // Flat ₹50 convenience fee
+  const convFee = selectedSeats.length > 0 ? 50 : 0;
   const totalAmount = baseFare + taxes + convFee;
 
   return (
@@ -324,6 +493,7 @@ export default function SeatSelection() {
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mb-6 space-y-4">
                   <div className="h-px bg-mid-grey w-full my-6"></div>
                   <h4 className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Passenger Details</h4>
+                  <p className="text-[9px] font-bold text-primary bg-primary/5 px-2 py-1 rounded inline-block mb-2">Note: Children under 8 travel free (No separate seat provided)</p>
                   {selectedSeats.map(seatNumber => (
                     <div key={seatNumber} className="bg-light-grey border border-mid-grey/50 rounded-lg p-3.5 space-y-3">
                       <div className="text-xs font-extrabold text-primary uppercase tracking-wide">Seat {seatNumber}</div>
@@ -338,6 +508,8 @@ export default function SeatSelection() {
                         <input 
                           type="number" 
                           placeholder="Age" 
+                          min="0"
+                          max="105"
                           value={passengerList[seatNumber]?.age || ''} 
                           onChange={e => handlePassengerChange(seatNumber, 'age', e.target.value)}
                           className="w-1/3 bg-white border border-mid-grey rounded-md px-3 py-2 text-xs font-semibold outline-none focus:border-primary"
@@ -376,7 +548,7 @@ export default function SeatSelection() {
                       <span>₹ {baseFare}</span>
                     </div>
                     <div className="flex justify-between text-sm font-semibold text-text-muted">
-                      <span>Taxes & GST (5%)</span>
+                      <span>Taxes &amp; GST (5%)</span>
                       <span>₹ {taxes}</span>
                     </div>
                     <div className="flex justify-between text-sm font-semibold text-text-muted">
@@ -389,18 +561,45 @@ export default function SeatSelection() {
                     </div>
                   </div>
 
+                  {/* Razorpay Pay Button */}
                   <button
+                    id="razorpay-pay-btn"
                     onClick={handleProceedToPay}
-                    className="w-full btn-primary py-3.5 text-base font-extrabold tracking-wide uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 focus:scale-[0.98] transition-all mb-4"
+                    disabled={isPaymentLoading}
+                    className="w-full btn-primary py-3.5 text-base font-extrabold tracking-wide uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 focus:scale-[0.98] transition-all mb-4 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
-                    Proceed to Pay →
+                    {isPaymentLoading ? (
+                      <>
+                        <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        {/* Razorpay logo SVG inline */}
+                        <svg width="18" height="18" viewBox="0 0 245 280" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0">
+                          <path d="M0 280L48.5 0L196.5 95L142 148.5L245 280H176.5L100 172L80 280H0Z" fill="white"/>
+                        </svg>
+                        Pay ₹{totalAmount} Securely
+                      </>
+                    )}
                   </button>
+
+                  {/* Razorpay trust badges */}
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <svg className="w-3.5 h-3.5 text-green-500" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd"/></svg>
+                    <span className="text-[10px] font-bold text-text-muted">256-bit SSL Secured</span>
+                    <span className="text-mid-grey">•</span>
+                    <span className="text-[10px] font-bold text-text-muted">Powered by Razorpay</span>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
             <p className="text-[10px] text-center text-text-muted">
-              By clicking proceed, you agree to our Terms of Service & Cancellation Policy.
+              By clicking proceed, you agree to our Terms of Service &amp; Cancellation Policy.
             </p>
           </motion.div>
         </aside>

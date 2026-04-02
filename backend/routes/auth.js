@@ -70,4 +70,41 @@ router.get('/me', authMiddleware, async (req, res) => {
   }
 });
 
+// POST /api/auth/forgot-password — verify that email exists in the DB
+// Returns a success flag so the frontend can show the "set new password" step
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'No account found with that email address.' });
+    }
+    // Do NOT send any actual email — just confirm the email is valid
+    return res.json({ message: 'Email verified', userId: user._id });
+  } catch (err) {
+    return res.status(500).json({ message: 'Something went wrong. Please try again.' });
+  }
+});
+
+// POST /api/auth/reset-password — set a new password for a verified user
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { userId, newPassword } = req.body;
+    if (!userId || !newPassword) {
+      return res.status(400).json({ message: 'Missing required fields.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+    }
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    user.password = newPassword; // pre-save hook in User.js will hash it
+    await user.save();
+    return res.json({ message: 'Password updated successfully!' });
+  } catch (err) {
+    return res.status(500).json({ message: 'Password reset failed.' });
+  }
+});
+
 module.exports = router;

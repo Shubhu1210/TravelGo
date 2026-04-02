@@ -11,6 +11,14 @@ const HERO_IMAGE_URL = 'https://images.unsplash.com/photo-1544620347-c4fd4a3d595
 
 export default function Home() {
   const today = new Date().toISOString().split('T')[0];
+
+  // Maximum bookable date: 2 calendar months from today
+  const maxDate = (() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 2);
+    return d.toISOString().split('T')[0];
+  })();
+
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [tripType, setTripType] = useState('oneway');
@@ -24,8 +32,16 @@ export default function Home() {
     if (!from || !to) { alert('Please select both From and To cities.'); return; }
     if (from === to) { alert('From and To cities cannot be the same.'); return; }
     if (!departureDate || departureDate < today) { alert('Please select today or a future departure date.'); return; }
+    if (departureDate > maxDate) {
+      alert(`Bookings are only available up to 2 months in advance (latest: ${new Date(maxDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}).`);
+      return;
+    }
     if (tripType === 'roundtrip' && (!returnDate || returnDate <= departureDate)) {
       alert('Return date must be after the departure date.'); return;
+    }
+    if (tripType === 'roundtrip' && returnDate > maxDate) {
+      alert(`Return date cannot be more than 2 months from today.`);
+      return;
     }
     const searchParams = { from, to, departureDate, tripType };
     if (tripType === 'roundtrip') searchParams.returnDate = returnDate;

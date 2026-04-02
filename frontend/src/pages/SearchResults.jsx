@@ -6,12 +6,37 @@ import API from '../api/axios';
 import FilterSidebar from '../components/FilterSidebar';
 import BusCard from '../components/BusCard';
 
+/**
+ * Converts a time string (12h or 24h) to total minutes since midnight.
+ * Examples:
+ *   "10:00 AM" → 600
+ *   "2:00 PM"  → 840   (correctly > 600, unlike a raw string compare)
+ *   "18:30"    → 1110
+ */
+function timeToMinutes(timeString) {
+  if (!timeString) return 0;
+  const upper = timeString.trim().toUpperCase();
+  const isAMPM = upper.endsWith('AM') || upper.endsWith('PM');
+
+  if (isAMPM) {
+    const [timePart, modifier] = upper.split(' ');
+    let [h, m] = timePart.split(':').map(Number);
+    if (modifier === 'AM' && h === 12) h = 0;
+    if (modifier === 'PM' && h !== 12) h += 12;
+    return h * 60 + (m || 0);
+  }
+  // 24-hour format
+  const [h, m] = upper.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
 export default function SearchResults() {
   const searchParams = new URLSearchParams(useLocation().search);
   const from = searchParams.get('from') || '';
   const to = searchParams.get('to') || '';
   const departureDate = searchParams.get('departureDate') || '';
   const returnDate = searchParams.get('returnDate') || '';
+  const isReturnLeg = searchParams.get('isReturnLeg') === 'true';
 
   const [allBuses, setAllBuses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +50,8 @@ export default function SearchResults() {
       setIsLoading(true);
       try {
         const response = await API.get('/buses/search', { params: { from, to, departureDate } });
-        setAllBuses(response.data);
+        // Defensive: Ensure response.data is an array
+        setAllBuses(Array.isArray(response.data) ? response.data : []);
       } catch (error) {
         setAllBuses([]);
       } finally {
@@ -77,13 +103,16 @@ export default function SearchResults() {
 
     if (selectedTimes.length > 0) {
       result = result.filter((bus) => {
-        const hour = parseInt(bus.departureTime.split(':')[0], 10);
+        if (!bus.departureTime) return false;
+        const minutes = timeToMinutes(bus.departureTime);
+        const hour = Math.floor(minutes / 60);
+
         return selectedTimes.some((slot) => {
-          if (slot.includes('12am-8am') && hour >= 0 && hour < 8) return true;
-          if (slot.includes('8am-12pm') && hour >= 8 && hour < 12) return true;
-          if (slot.includes('12pm-4pm') && hour >= 12 && hour < 16) return true;
-          if (slot.includes('4pm-8pm') && hour >= 16 && hour < 20) return true;
-          if (slot.includes('8pm-12am') && hour >= 20 && hour < 24) return true;
+          if (slot.includes('12am-8am')  && hour >= 0  && hour < 8)  return true;
+          if (slot.includes('8am-12pm')  && hour >= 8  && hour < 12) return true;
+          if (slot.includes('12pm-4pm')  && hour >= 12 && hour < 16) return true;
+          if (slot.includes('4pm-8pm')   && hour >= 16 && hour < 20) return true;
+          if (slot.includes('8pm-12am')  && hour >= 20 && hour < 24) return true;
           return false;
         });
       });
@@ -96,9 +125,11 @@ export default function SearchResults() {
       result = result.filter((bus) => selectedOperators.includes(bus.operatorName));
     }
 
-    if (filters.sortBy === 'cheapest') result.sort((busA, busB) => busA.fare - busB.fare);
-    if (filters.sortBy === 'fastest') result.sort((busA, busB) => parseFloat(busA.duration) - parseFloat(busB.duration));
-    if (filters.sortBy === 'rating') result.sort((busA, busB) => busB.rating - busA.rating);
+    if (filters.sortBy === 'cheapest')  result.sort((a, b) => a.fare - b.fare);
+    if (filters.sortBy === 'fastest')   result.sort((a, b) => parseFloat(a.duration) - parseFloat(b.duration));
+    if (filters.sortBy === 'rating')    result.sort((a, b) => b.rating - a.rating);
+    if (filters.sortBy === 'earliest')  result.sort((a, b) => timeToMinutes(a.departureTime) - timeToMinutes(b.departureTime));
+    if (filters.sortBy === 'latest')    result.sort((a, b) => timeToMinutes(b.departureTime) - timeToMinutes(a.departureTime));
 
     return result;
   }
@@ -106,10 +137,15 @@ export default function SearchResults() {
   const visibleBuses = getFilteredBuses();
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
+  // Extract unique operator names from the current search results for the filter sidebar
+  const uniqueOperators = [...new Set((allBuses || []).map((bus) => bus?.operatorName))].filter(Boolean).sort();
+
   const sortOptions = [
     { id: 'cheapest', label: 'Cheapest' },
     { id: 'fastest', label: 'Fastest' },
     { id: 'rating', label: 'Top Rated' },
+    { id: 'earliest', label: 'Earliest Departure' },
+    { id: 'latest', label: 'Latest Departure' },
   ];
 
   return (
@@ -120,8 +156,13 @@ export default function SearchResults() {
         <div className="absolute inset-0 bg-gradient-to-r from-dark to-dark/80 z-0"></div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
-            <h1 className="text-3xl sm:text-5xl font-black flex items-center gap-4 tracking-tighter">
+            <h1 className="text-3xl sm:text-5xl font-black flex flex-wrap items-center gap-x-4 tracking-tighter">
               {from || 'Any'} <span className="text-primary text-2xl font-bold">→</span> {to || 'Any'}
+              {isReturnLeg && (
+                <span className="text-sm font-extrabold bg-white/20 px-3 py-1.5 mt-1 sm:mt-0 rounded-lg text-white tracking-widest uppercase border border-white/30 shadow-sm">
+                  Return Trip
+                </span>
+              )}
             </h1>
             <p className="text-white/80 mt-2 text-base font-bold tracking-wide">
               {departureDate ? new Date(departureDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Any Date'}
@@ -150,6 +191,7 @@ export default function SearchResults() {
               filters={filters}
               selectedOperators={selectedOperators}
               selectedTimes={selectedTimes}
+              availableOperators={uniqueOperators}
               onFilterChange={handleFilterChange}
               onOperatorToggle={handleOperatorToggle}
               onTimeToggle={handleTimeToggle}
@@ -176,6 +218,7 @@ export default function SearchResults() {
                   filters={filters}
                   selectedOperators={selectedOperators}
                   selectedTimes={selectedTimes}
+                  availableOperators={uniqueOperators}
                   onFilterChange={handleFilterChange}
                   onOperatorToggle={handleOperatorToggle}
                   onTimeToggle={handleTimeToggle}
@@ -234,7 +277,7 @@ export default function SearchResults() {
             <div className="flex flex-col gap-4">
               <AnimatePresence>
                 {visibleBuses.map((bus, index) => (
-                  <BusCard key={bus._id} bus={bus} returnDate={returnDate} animationDelay={index * 0.05} />
+                  <BusCard key={bus._id} bus={bus} departureDate={departureDate} returnDate={returnDate} isReturnLeg={isReturnLeg} animationDelay={index * 0.05} />
                 ))}
               </AnimatePresence>
             </div>

@@ -1,6 +1,7 @@
 /* buses.js — routes for searching, viewing, and managing buses */
 const express = require('express');
 const Bus = require('../models/Bus');
+const Booking = require('../models/Booking');
 const authMiddleware = require('../middleware/authMiddleware');
 const adminMiddleware = require('../middleware/adminMiddleware');
 
@@ -72,6 +73,36 @@ router.get('/search', async (req, res) => {
       if (sortBy === 'arrival') buses.sort((a,b) => a.arrivalTime.localeCompare(b.arrivalTime));
       if (sortBy === 'rating') buses.sort((a,b) => b.rating - a.rating);
     }
+    
+    // Seat availability overlay based on date
+    const targetDate = date || req.query.departureDate;
+    if (targetDate && buses.length > 0) {
+      const busIds = buses.map(b => b._id);
+      const bookings = await Booking.find({ 
+        busId: { $in: busIds }, 
+        journeyDate: targetDate, 
+        bookingStatus: 'confirmed' 
+      });
+
+      buses = buses.map(bus => {
+        const busObj = bus.toObject();
+        const busBookings = bookings.filter(b => b.busId.toString() === bus._id.toString());
+        const bookedSeats = busBookings.reduce((acc, b) => acc.concat(b.selectedSeats), []);
+        
+        if (busObj.seatLayout && busObj.seatLayout.seatMap) {
+          busObj.seatLayout.seatMap.forEach(s => {
+            if (bookedSeats.includes(s.seatNumber)) {
+              s.isBooked = true;
+            } else {
+              s.isBooked = false; // Reset to false for this specific date
+            }
+          });
+          busObj.availableSeats = busObj.seatLayout.seatMap.filter(s => !s.isBooked).length;
+        }
+        return busObj;
+      });
+    }
+
     return res.json(buses);
   } catch (err) {
     return res.status(500).json({ message: 'Search failed' });
@@ -83,7 +114,31 @@ router.get('/:id', async (req, res) => {
   try {
     const foundBus = await Bus.findById(req.params.id);
     if (!foundBus) return res.status(404).json({ message: 'Bus not found' });
-    return res.json(foundBus);
+
+    let busObj = foundBus.toObject();
+    const targetDate = req.query.date || req.query.departureDate;
+
+    if (targetDate) {
+      const bookings = await Booking.find({ 
+        busId: foundBus._id, 
+        journeyDate: targetDate, 
+        bookingStatus: 'confirmed' 
+      });
+      const bookedSeats = bookings.reduce((acc, b) => acc.concat(b.selectedSeats), []);
+
+      if (busObj.seatLayout && busObj.seatLayout.seatMap) {
+        busObj.seatLayout.seatMap.forEach(s => {
+          if (bookedSeats.includes(s.seatNumber)) {
+            s.isBooked = true;
+          } else {
+            s.isBooked = false;
+          }
+        });
+        busObj.availableSeats = busObj.seatLayout.seatMap.filter(s => !s.isBooked).length;
+      }
+    }
+
+    return res.json(busObj);
   } catch (err) {
     return res.status(500).json({ message: 'Failed to get bus' });
   }

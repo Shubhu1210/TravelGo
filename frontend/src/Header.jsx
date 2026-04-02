@@ -32,7 +32,6 @@ export default function Header() {
 
   const navLinks = [
     { to: '/', label: 'Home' },
-    { to: '/buses', label: 'Bus Tickets' },
     { to: '/my-bookings', label: 'My Tickets' },
     { to: '/about', label: 'About' },
     { to: '/contact', label: 'Contact' },
@@ -77,16 +76,9 @@ export default function Header() {
           })}
         </nav>
 
-        {/* Right Icons (Search, Cart, Account) */}
+        {/* Right Icons (Cart, Account) */}
         <div className="hidden lg:flex items-center gap-4">
           
-          {/* Search Icon */}
-          <button onClick={() => navigate('/buses')} aria-label="Search" className="p-2 text-text-muted hover:text-primary transition-colors">
-            <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-          </button>
-
           {/* Cart Icon */}
           <button onClick={() => navigate('/my-bookings')} aria-label="Cart" className="p-2 text-text-muted hover:text-primary transition-colors relative">
             <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -138,6 +130,7 @@ export default function Header() {
             )}
           </div>
         </div>
+
 
         {/* Mobile Hamburger Wrapper (Right) */}
         <div className="lg:hidden flex items-center gap-3">

@@ -27,11 +27,8 @@ async function seed() {
     await User.deleteMany({});
     await Bus.deleteMany({});
 
-    const adminPass = await bcrypt.hash('admin123', 10);
-    const userPass = await bcrypt.hash('user123', 10);
-
-    const admin = new User({ name: 'Admin', email: 'admin@travelgo.com', password: adminPass, role: 'admin' });
-    const user = new User({ name: 'User', email: 'user@travelgo.com', password: userPass, role: 'user' });
+    const admin = new User({ name: 'Admin', email: 'admin@travelgo.com', password: 'admin123', role: 'admin' });
+    const user = new User({ name: 'User', email: 'user@travelgo.com', password: 'user123', role: 'user' });
     await admin.save();
     await user.save();
 

@@ -14,21 +14,25 @@ const seatLayoutSchema = new mongoose.Schema({
 }, { _id: false });
 
 const busSchema = new mongoose.Schema({
-  busName: String,
-  busNumber: String,
-  busType: String,
-  from: String,
-  to: String,
-  departureTime: String,
-  arrivalTime: String,
+  busName: { type: String, default: 'Unnamed Bus' },
+  busNumber: { type: String, default: 'TG-0000' },
+  busType: { type: String, default: 'Seater' },
+  from: { type: String, default: 'N/A' },
+  to: { type: String, default: 'N/A' },
+  departureTime: { type: String, default: '12:00 PM' },
+  arrivalTime: { type: String, default: '06:00 AM' },
   duration: String,
-  totalSeats: Number,
-  availableSeats: Number,
-  fare: Number,
-  amenities: [String],
+  totalSeats: { type: Number, default: 40 },
+  availableSeats: { type: Number, default: 40 },
+  fare: { type: Number, default: 0 },
+  amenities: { type: [String], default: [] },
   seatLayout: seatLayoutSchema,
-  operatorName: String,
-  rating: Number,
+  operatorName: { type: String, default: 'Premium Travels' },
+  rating: { type: Number, default: 4.5 },
+  originalPrice: Number,
+  discountedPrice: Number,
+  travelDate: String,
+  routeCode: String,
   isActive: { type: Boolean, default: true }
 });
 

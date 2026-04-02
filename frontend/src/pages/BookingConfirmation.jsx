@@ -116,8 +116,14 @@ export default function BookingConfirmation() {
             <div className="flex items-center justify-between mb-8">
               <div className="w-2/5">
                 <p className="text-[10px] text-text-muted font-bold tracking-widest uppercase mb-1">Departure</p>
-                <h3 className="text-3xl font-extrabold text-dark tracking-tight">{booking.from}</h3>
-                <p className="text-sm font-semibold text-text-muted mt-1">{new Date(booking.journeyDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year:'numeric' })}</p>
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-dark tracking-tight">{booking.from}</h3>
+                <div className="flex flex-col mt-1.5 leading-tight">
+                  <span className="text-sm font-bold text-primary">{booking.busId?.departureTime || '10:00 PM'}</span>
+                  <span className="text-[11px] font-semibold text-text-muted">{new Date(booking.journeyDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year:'numeric' })}</span>
+                  <span className="text-[11px] font-extrabold text-dark mt-2 truncate bg-light-grey/80 px-2 py-0.5 rounded border border-mid-grey/30" title={booking.boardingPoint}>
+                    {booking.boardingPoint}
+                  </span>
+                </div>
               </div>
               <div className="flex-1 flex flex-col items-center px-4 relative">
                 <div className="w-full h-px bg-transparent border-t-2 border-dashed border-mid-grey absolute top-1/2 -translate-y-1/2"></div>
@@ -127,8 +133,14 @@ export default function BookingConfirmation() {
               </div>
               <div className="w-2/5 text-right">
                 <p className="text-[10px] text-text-muted font-bold tracking-widest uppercase mb-1">Arrival</p>
-                <h3 className="text-3xl font-extrabold text-dark tracking-tight">{booking.to}</h3>
-                <p className="text-sm font-semibold text-text-muted mt-1">Next Day</p>
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-dark tracking-tight">{booking.to}</h3>
+                <div className="flex flex-col mt-1.5 leading-tight items-end">
+                  <span className="text-sm font-bold text-primary">{booking.busId?.arrivalTime || '06:30 AM'}</span>
+                  <span className="text-[11px] font-semibold text-text-muted">Next Day</span>
+                  <span className="text-[11px] font-extrabold text-dark mt-2 truncate bg-light-grey/80 px-2 py-0.5 rounded border border-mid-grey/30" title={booking.droppingPoint}>
+                    {booking.droppingPoint}
+                  </span>
+                </div>
               </div>
             </div>
 

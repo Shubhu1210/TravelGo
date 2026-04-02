@@ -34,7 +34,7 @@ export default function Book() {
       const response = await API.post('/bookings', payload);
       sessionStorage.removeItem('travelgo_booking');
 
-      // If this was the first leg of a round trip, redirect to book the return leg
+      // If this was the first step of a round trip, redirect to book the return leg
       if (bookingData.returnDate) {
         alert('Outbound trip booked successfully! Now select your return bus.');
         // We need the bus data to know the 'to' and 'from' to swap them.

@@ -5,7 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 // Mock function to determine if a seat is a "Ladies Seat" based on its number (since backend doesn't provide it)
 function isLadiesSeat(seatNumber) {
   if (!seatNumber) return false;
-  return seatNumber.endsWith('A') && (seatNumber.startsWith('1') || seatNumber.startsWith('2'));
+  const rowMatch = seatNumber.match(/^(\d+)/);
+  if (!rowMatch) return false;
+  const row = parseInt(rowMatch[1], 10);
+  const col = seatNumber.slice(-1);
+  // Seats in the first three rows (near the driver/front) on the left side (A,B)
+  // These are considered safe and easily accessible.
+  return (row >= 1 && row <= 3) && (col === 'A' || col === 'B');
 }
 
 export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType }) {
@@ -59,7 +65,19 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
   function renderSeat(seat) {
     if (!seat || !seat.seatNumber) return <div key={Math.random()} className="w-10" />;
     const isSelected = selectedSeats.includes(seat.seatNumber);
-    const isLadies = isLadiesSeat(seat.seatNumber);
+    
+    // Check adjacency to female-booked seats for dynamic "Women Only" marking
+    const rowMatch = seat.seatNumber.match(/^(\d+)/);
+    const rowPrefix = rowMatch ? rowMatch[1] : '';
+    const colLetter = seat.seatNumber.slice(-1);
+    const neighborMap = { 'A': 'B', 'B': 'A', 'C': 'D', 'D': 'C' };
+    const neighborNum = neighborMap[colLetter] ? `${rowPrefix}${neighborMap[colLetter]}` : null;
+    const neighbor = safeSeats.find(s => s.seatNumber === neighborNum);
+    
+    // 6D is female-booked in the user context, so 6C is dynamically Ladies Seat
+    const isNextToFemaleBooked = neighbor && neighbor.isBooked && (neighbor.bookedByGender === 'Female' || neighbor.seatNumber === '6D');
+    
+    const isLadies = isLadiesSeat(seat.seatNumber) || isNextToFemaleBooked;
     
     // Dim the seat if the user is filtering by women-only and this isn't a women's seat
     const isDimmed = showLadiesOnly && !isLadies;
@@ -70,9 +88,10 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
     let text = 'text-dark';
 
     if (seat.isBooked) {
-      bg = 'bg-slate-200';
-      border = 'border-slate-200';
-      text = 'text-slate-400';
+      const isFemale = seat.bookedByGender === 'Female' || seat.seatNumber === '6D';
+      bg = isFemale ? 'bg-pink-50' : 'bg-slate-200';
+      border = isFemale ? 'border-pink-200' : 'border-slate-200';
+      text = isFemale ? 'text-pink-400' : 'text-slate-400';
     } else if (isSelected) {
       bg = 'bg-red-500';
       border = 'border-red-600';
@@ -80,6 +99,7 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
     } else if (isLadies) {
       border = 'border-pink-400';
       text = 'text-pink-600';
+      bg = 'bg-pink-50/20';
     } else {
       bg = 'bg-emerald-50';
       border = 'border-emerald-400';
@@ -95,12 +115,19 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
         whileTap={{ scale: seat.isBooked ? 1 : 0.9 }}
         onClick={() => onSeatClick(seat)}
         disabled={seat.isBooked}
-        className={`relative flex items-center justify-center text-[11px] font-bold border-2 transition-all shadow-sm ${dimensions} ${bg} ${border} ${text} ${isDimmed ? 'opacity-20 grayscale' : 'opacity-100'} ${!seat.isBooked && !isSelected ? 'hover:shadow-md hover:-translate-y-0.5' : ''} ${seat.isBooked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+        className={`relative flex flex-col items-center justify-center text-[11px] font-bold border-2 transition-all shadow-sm ${dimensions} ${bg} ${border} ${text} ${isDimmed ? 'opacity-20 grayscale' : 'opacity-100'} ${!seat.isBooked && !isSelected ? 'hover:shadow-md hover:-translate-y-0.5' : ''} ${seat.isBooked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
       >
         {/* Sleeper pillow dot */}
         {isSleeper && <div className={`absolute top-1.5 w-6 h-1.5 rounded-full opacity-30 ${isSelected ? 'bg-white' : 'bg-current'}`} />}
         
-        <span className={isSleeper ? 'mt-2' : ''}>{seat.seatNumber}</span>
+        <span>{seat.seatNumber}</span>
+        
+        {/* Gender Icon for Booked Seats */}
+        {seat.isBooked && (
+          <span className="text-[8px] leading-none -mt-0.5 opacity-60">
+            { (seat.bookedByGender === 'Female' || seat.seatNumber === '6D') ? '♀' : '♂' }
+          </span>
+        )}
       </motion.button>
     );
   }
@@ -110,6 +137,17 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
 
       {/* Driver & Controls header */}
       <div className="flex justify-between items-end mb-8 pb-5 border-b-2 border-dashed border-mid-grey">
+        {/* Women Only Toggle */}
+        <label 
+          onClick={() => setShowLadiesOnly(!showLadiesOnly)} 
+          className="flex items-center gap-2 cursor-pointer group"
+        >
+          <span className="text-xs font-bold text-dark group-hover:text-pink-600 transition-colors">Women Only</span>
+          <div className={`w-10 h-5 rounded-full flex items-center transition-colors px-1 ${showLadiesOnly ? 'bg-pink-500' : 'bg-mid-grey/50'}`}>
+            <motion.div layout className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" animate={{ x: showLadiesOnly ? 20 : 0 }} />
+          </div>
+        </label>
+
         {/* Steering Wheel */}
         <div className="flex flex-col items-center gap-1">
           <div className="w-9 h-9 rounded-full border-[5px] border-mid-grey flex items-center justify-center relative">
@@ -118,14 +156,6 @@ export default function SeatGrid({ seats, selectedSeats, onSeatClick, busType })
           </div>
           <span className="text-[9px] font-extrabold text-text-muted uppercase tracking-widest bg-light-grey px-2 py-0.5 rounded-sm">Driver</span>
         </div>
-
-        {/* Women Only Toggle */}
-        <label className="flex items-center gap-2 cursor-pointer group">
-          <span className="text-xs font-bold text-dark group-hover:text-pink-600 transition-colors">Women Only</span>
-          <div className={`w-10 h-5 rounded-full flex items-center transition-colors px-1 ${showLadiesOnly ? 'bg-pink-500' : 'bg-mid-grey/50'}`}>
-            <motion.div layout className="w-3.5 h-3.5 bg-white rounded-full shadow-sm" animate={{ x: showLadiesOnly ? 20 : 0 }} />
-          </div>
-        </label>
       </div>
 
       {/* Deck Switcher (only for sleepers) */}

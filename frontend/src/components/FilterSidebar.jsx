@@ -2,8 +2,9 @@
 import React from 'react';
 import { serviceProviders, timeSlots } from '../data/indianCities';
 
-export default function FilterSidebar({ filters, selectedOperators, selectedTimes, onFilterChange, onOperatorToggle, onTimeToggle, onClearAll }) {
+export default function FilterSidebar({ filters, selectedOperators, selectedTimes, availableOperators = [], onFilterChange, onOperatorToggle, onTimeToggle, onClearAll }) {
   const busTypes = ['AC', 'NON AC', 'Sleeper', 'Seater'];
+  const operatorsToShow = availableOperators;
 
   return (
     <aside className="w-full flex flex-col gap-6">
@@ -147,21 +148,25 @@ export default function FilterSidebar({ filters, selectedOperators, selectedTime
       <div>
         <h4 className="font-bold text-text-muted text-sm mb-3 uppercase tracking-wider">Service Provider</h4>
         <div className="flex flex-col gap-3 max-h-56 overflow-y-auto custom-scrollbar pr-2">
-          {serviceProviders.map((operatorName) => (
-            <label key={operatorName} className="flex items-center gap-3 cursor-pointer group">
-              <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                selectedOperators.includes(operatorName) ? 'bg-primary border-primary' : 'border-mid-grey group-hover:border-primary/50'
-              }`}>
-                {selectedOperators.includes(operatorName) && (
-                  <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-              </div>
-              <input type="checkbox" className="hidden" checked={selectedOperators.includes(operatorName)} onChange={() => onOperatorToggle(operatorName)} />
-              <span className="text-sm font-semibold text-text-muted group-hover:text-dark transition-colors truncate">{operatorName}</span>
-            </label>
-          ))}
+          {operatorsToShow.length > 0 ? (
+            operatorsToShow.map((operatorName) => (
+              <label key={operatorName} className="flex items-center gap-3 cursor-pointer group">
+                <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                  selectedOperators.includes(operatorName) ? 'bg-primary border-primary' : 'border-mid-grey group-hover:border-primary/50'
+                }`}>
+                  {selectedOperators.includes(operatorName) && (
+                    <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                </div>
+                <input type="checkbox" className="hidden" checked={selectedOperators.includes(operatorName)} onChange={() => onOperatorToggle(operatorName)} />
+                <span className="text-sm font-semibold text-text-muted group-hover:text-dark transition-colors truncate">{operatorName}</span>
+              </label>
+            ))
+          ) : (
+            <p className="text-xs text-text-muted italic">No operators available</p>
+          )}
         </div>
       </div>
 

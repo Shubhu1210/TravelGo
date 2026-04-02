@@ -11,10 +11,19 @@ import BookingConfirmation from './pages/BookingConfirmation';
 import MyBookings from './pages/MyBookings';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import AdminPanel from './pages/AdminPanel';
-import About from './pages/About';
 import Contact from './pages/Contact';
+import About from './pages/About';
 import { AuthContext } from './context/AuthContext';
+
+// Admin Pages
+import AdminLogin from './pages/admin/AdminLogin';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminBuses from './pages/admin/AdminBuses';
+import AdminBookings from './pages/admin/AdminBookings';
+import AdminUsers from './pages/admin/AdminUsers';
+import AdminPrices from './pages/admin/AdminPrices';
+import AdminEnquiries from './pages/admin/AdminEnquiries';
+import AdminLayout from './components/admin/AdminLayout';
 
 // Wrap pages for smooth cross-fading
 function AnimatedPage({ children }) {
@@ -50,12 +59,23 @@ function AdminRoute({ children }) {
 
 function App() {
   const location = useLocation();
+  const isAdminPath = location.pathname.startsWith('/admin');
 
   return (
     <>
-      <Header />
+      {!isAdminPath && <Header />}
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
+          {/* Admin Routes */}
+          <Route path="/admin/login"      element={<AnimatedPage><AdminLogin /></AnimatedPage>} />
+          <Route path="/admin/dashboard"  element={<AdminLayout><AnimatedPage><AdminDashboard /></AnimatedPage></AdminLayout>} />
+          <Route path="/admin/buses"      element={<AdminLayout><AnimatedPage><AdminBuses /></AnimatedPage></AdminLayout>} />
+          <Route path="/admin/bookings"   element={<AdminLayout><AnimatedPage><AdminBookings /></AnimatedPage></AdminLayout>} />
+          <Route path="/admin/users"      element={<AdminLayout><AnimatedPage><AdminUsers /></AnimatedPage></AdminLayout>} />
+          <Route path="/admin/prices"     element={<AdminLayout><AnimatedPage><AdminPrices /></AnimatedPage></AdminLayout>} />
+          <Route path="/admin/enquiries"  element={<AdminLayout><AnimatedPage><AdminEnquiries /></AnimatedPage></AdminLayout>} />
+
+          {/* User Routes */}
           <Route path="/" element={<AnimatedPage><Home /></AnimatedPage>} />
           <Route path="/buses" element={<AnimatedPage><SearchResults /></AnimatedPage>} />
           <Route path="/buses/:id" element={<AnimatedPage><SeatSelection /></AnimatedPage>} />
@@ -64,7 +84,6 @@ function App() {
           <Route path="/my-bookings" element={<ProtectedRoute><AnimatedPage><MyBookings /></AnimatedPage></ProtectedRoute>} />
           <Route path="/login" element={<AnimatedPage><Login /></AnimatedPage>} />
           <Route path="/register" element={<AnimatedPage><Register /></AnimatedPage>} />
-          <Route path="/admin" element={<AdminRoute><AnimatedPage><AdminPanel /></AnimatedPage></AdminRoute>} />
           <Route path="/about" element={<AnimatedPage><About /></AnimatedPage>} />
           <Route path="/contact" element={<AnimatedPage><Contact /></AnimatedPage>} />
         </Routes>

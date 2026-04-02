@@ -60,6 +60,13 @@ function Autocomplete({ value, onChange, placeholder, options, icon }) {
 export default function SearchCard({ from, to, tripType, departureDate, returnDate, today, onFromChange, onToChange, onTripTypeChange, onDepartureDateChange, onReturnDateChange, onSwap, onSubmit }) {
   const [isSwapping, setIsSwapping] = useState(false);
 
+  // Compute the max bookable date: exactly 2 calendar months from today
+  const maxDate = (() => {
+    const d = new Date(today);
+    d.setMonth(d.getMonth() + 2);
+    return d.toISOString().split('T')[0];
+  })();
+
   function handleAnimatedSwap() {
     setIsSwapping(true);
     onSwap();
@@ -88,11 +95,11 @@ export default function SearchCard({ from, to, tripType, departureDate, returnDa
       </div>
 
       <form onSubmit={onSubmit}>
-        <div className={`grid gap-5 ${tripType === 'roundtrip' ? 'grid-cols-1 md:grid-cols-12' : 'grid-cols-1 md:grid-cols-12'}`}>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
 
           {/* From & To with animated swap button */}
-          <div className={`flex flex-col md:flex-row gap-3 relative ${tripType === 'roundtrip' ? 'md:col-span-6' : 'md:col-span-5'}`}>
-            <div className="flex-1">
+          <div className="flex flex-col md:flex-row gap-3 relative md:col-span-5">
+            <div className="flex-1 min-w-0">
               <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">From</label>
               <Autocomplete value={from} onChange={onFromChange} options={indianCities} placeholder="Leaving from" icon="📍" />
             </div>
@@ -115,21 +122,39 @@ export default function SearchCard({ from, to, tripType, departureDate, returnDa
           </div>
 
           {/* Dates */}
-          <div className={`flex gap-3 ${tripType === 'roundtrip' ? 'md:col-span-4' : 'md:col-span-4'}`}>
-            <div className="flex-1">
-              <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Departure Date</label>
+          <div className={`flex gap-3 ${tripType === 'roundtrip' ? 'md:col-span-5' : 'md:col-span-4'}`}>
+            <div className="flex-1 min-w-0">
+              <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2 truncate">Departure Date</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-primary text-sm">📅</span>
-                <input type="date" min={today} value={departureDate} onChange={(event) => onDepartureDateChange(event.target.value)} required className="input-field pl-9 font-bold text-dark" />
+                <input
+                  type="date"
+                  min={today}
+                  max={maxDate}
+                  value={departureDate}
+                  onChange={(event) => onDepartureDateChange(event.target.value)}
+                  required
+                  className="input-field pl-9 font-bold text-dark"
+                  title={`Choose a date between today and ${maxDate}`}
+                />
               </div>
             </div>
 
             {tripType === 'roundtrip' && (
-              <div className="flex-1">
-                <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Return Date</label>
+              <div className="flex-1 min-w-0">
+                <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2 truncate">Return Date</label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-primary text-sm">📅</span>
-                  <input type="date" min={departureDate || today} value={returnDate} onChange={(event) => onReturnDateChange(event.target.value)} required className="input-field pl-9 font-bold text-dark" />
+                  <input
+                    type="date"
+                    min={departureDate || today}
+                    max={maxDate}
+                    value={returnDate}
+                    onChange={(event) => onReturnDateChange(event.target.value)}
+                    required
+                    className="input-field pl-9 font-bold text-dark"
+                    title={`Choose a return date up to ${maxDate}`}
+                  />
                 </div>
               </div>
             )}
@@ -137,8 +162,8 @@ export default function SearchCard({ from, to, tripType, departureDate, returnDa
 
           {/* Search Button */}
           <div className={`flex items-end ${tripType === 'roundtrip' ? 'md:col-span-2' : 'md:col-span-3'}`}>
-            <button type="submit" className="w-full btn-primary h-[46px] text-base font-bold tracking-wide shadow-md shadow-primary/20 hover:shadow-lg transition-all">
-              Search Buses →
+            <button type="submit" className="w-full btn-primary h-[46px] text-base font-bold tracking-wide shadow-md shadow-primary/20 hover:shadow-lg transition-all px-2 whitespace-nowrap overflow-hidden">
+              {tripType === 'roundtrip' ? 'Search →' : 'Search Buses →'}
             </button>
           </div>
           

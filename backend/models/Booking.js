@@ -16,8 +16,12 @@ const bookingSchema = new mongoose.Schema({
   selectedSeats: [String],
   totalFare: Number,
   passengerDetails: [passengerSchema],
+  boardingPoint: String,
+  droppingPoint: String,
   bookingStatus: { type: String, enum: ['confirmed','cancelled'], default: 'confirmed' },
   bookingId: { type: String, unique: true },
+  paymentId: String,
+  orderId: String,
   createdAt: { type: Date, default: Date.now }
 });
 
